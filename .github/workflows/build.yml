@@ -1,0 +1,134 @@
+
+name: Build Siren Head APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.3"
+  GODOT_RELEASE: "4.3-stable"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" \
+            "build-tools;34.0.0" \
+            "platforms;android-34"
+
+      - name: Install Godot 4.3
+        run: |
+          mkdir -p ~/godot
+          cd ~/godot
+
+          wget -q \
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+
+          wget -q \
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+
+          unzip -q Godot_v4.3-stable_linux.x86_64.zip
+
+          sudo mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          sudo chmod +x /usr/local/bin/godot
+
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+
+          unzip -q Godot_v4.3-stable_export_templates.tpz -d templates
+
+          cp templates/templates/android_* \
+            ~/.local/share/godot/export_templates/4.3.stable/
+
+          godot --version
+
+      - name: Find and extract ZIP automatically
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "ZIP dosyalari araniyor..."
+
+          ZIP=$(find "$GITHUB_WORKSPACE" \
+            -type f \
+            -iname "*.zip" \
+            -not -path "*/.git/*" \
+            -printf '%T@ %p\n' \
+            | sort -nr \
+            | head -n 1 \
+            | cut -d' ' -f2-)
+
+          if [ -z "$ZIP" ]; then
+            echo "ERROR: ZIP dosyasi bulunamadi!"
+            exit 1
+          fi
+
+          echo "Secilen ZIP: $ZIP"
+
+          mkdir -p /tmp/siren_project
+
+          unzip -q "$ZIP" -d /tmp/siren_project
+
+          PROJECT=$(find /tmp/siren_project \
+            -name project.godot \
+            -type f \
+            -print -quit)
+
+          if [ -z "$PROJECT" ]; then
+            echo "ERROR: ZIP içerisinde project.godot bulunamadi!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$PROJECT")
+
+          echo "Proje bulundu: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Import project
+        run: |
+          set -e
+          cd "$PROJECT_DIR"
+
+          godot --headless \
+            --editor \
+            --path . \
+            --import
+
+      - name: Build Android APK
+        run: |
+          set -e
+          cd "$PROJECT_DIR"
+
+          mkdir -p "$GITHUB_WORKSPACE/out"
+
+          godot --headless \
+            --path . \
+            --export-debug "Android" \
+            "$GITHUB_WORKSPACE/out/SirenHead.apk"
+
+          test -s "$GITHUB_WORKSPACE/out/SirenHead.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SirenHead-Android-APK
+          path: out/SirenHead.apk
+          if-no-files-found: error
