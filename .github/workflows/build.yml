@@ -41,10 +41,10 @@ jobs:
           cd ~/godot
 
           wget -q \
-          https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
 
           wget -q \
-          https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
 
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
 
@@ -56,7 +56,7 @@ jobs:
           unzip -q Godot_v4.3-stable_export_templates.tpz -d templates
 
           cp templates/templates/android_* \
-          ~/.local/share/godot/export_templates/4.3.stable/
+            ~/.local/share/godot/export_templates/4.3.stable/
 
           godot --version
 
@@ -64,9 +64,7 @@ jobs:
         run: |
           set -e
 
-          
-ZIP="siren_head_hide_animation.zip"
-
+          ZIP="siren_head_hide_animation.zip"
 
           if [ ! -f "$ZIP" ]; then
             echo "ERROR: $ZIP bulunamadı!"
@@ -76,7 +74,6 @@ ZIP="siren_head_hide_animation.zip"
           fi
 
           mkdir -p /tmp/siren_project
-
           unzip -q "$ZIP" -d /tmp/siren_project
 
           PROJECT=$(find /tmp/siren_project \
@@ -91,14 +88,13 @@ ZIP="siren_head_hide_animation.zip"
 
       - name: Import project
         run: |
+          set -e
           cd "$PROJECT_DIR"
-
           godot --headless --editor --path . --import
 
       - name: Build Android APK
         run: |
           set -e
-
           cd "$PROJECT_DIR"
 
           mkdir -p "$GITHUB_WORKSPACE/out"
